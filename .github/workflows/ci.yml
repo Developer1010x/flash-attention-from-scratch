@@ -30,7 +30,7 @@ jobs:
 
   # Everything, including the NEON C kernel, on Apple silicon (arm64).
   native-macos:
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7

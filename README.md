@@ -232,7 +232,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs two jobs:
 - **ubuntu-latest** with CPU-only PyTorch (`[tool.uv.sources]` points Linux at
   the PyTorch CPU wheel index). This job runs lint and
   `pytest -m "not native and not slow"`: everything except the C kernel.
-- **macos-14** (arm64) runs lint, `make build` and `pytest -m "not slow"`:
+- **macos-latest** (arm64) runs lint, `make build` and `pytest -m "not slow"`:
   everything except one test.
 
 **Excluded in CI:** tests marked `slow`. At present that is
