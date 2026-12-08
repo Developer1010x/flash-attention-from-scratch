@@ -69,13 +69,15 @@ o_c, lse_c = c_kernel.forward_tiled(q, k, v, causal=True, n_threads=4)  # NEON C
 
 ## Results
 
-All numbers below come from `make bench` on one machine: an Apple M4 (4
-performance + 6 efficiency cores), macOS, float32, CPU only. The full output,
-including the environment block, is in [`results/`](results/).
+All numbers below come from a single `make bench` run on one machine: an Apple
+M4 (4 performance + 6 efficiency cores), macOS, float32, CPU only. The full
+output, including the environment block, is in [`results/`](results/).
 
-**macOS Low Power Mode was ON for every run.** Absolute times are therefore
-slower than the machine can do. Other processes were also running, and each
-results file records the load average. Read the columns relative to each other.
+**Run conditions:** on AC power, macOS Low Power Mode **off**, other heavy
+jobs stopped. The 1-minute load average was 1.66 at the start of the runtime
+benchmark and 3.25 at its end (recorded in `results/runtime.md`). This is a
+single run of best-of-k timings, so expect some run-to-run variance in the
+milliseconds. The ratios between columns are the more robust result.
 
 ### Memory: O(N) versus O(N²)
 
@@ -98,12 +100,12 @@ heads=4, head_dim=64; includes the output O (H·N·d·4 bytes) where the call al
 
 | N | naive C | tiled C | PyTorch naive | PyTorch SDPA |
 |---:|---:|---:|---:|---:|
-| 256 | 96.0 KiB | 496.0 KiB | 2.0 MiB | 112.0 KiB |
-| 512 | 1.6 MiB | 752.0 KiB | 8.7 MiB | 1.3 MiB |
-| 1024 | 5.1 MiB | 1.2 MiB | 33.2 MiB | 3.5 MiB |
-| 2048 | 18.1 MiB | 2.1 MiB | 130.8 MiB | 5.1 MiB |
-| 4096 | 68.1 MiB | 4.1 MiB | 516.9 MiB | 6.9 MiB |
-| 8192 | 264.1 MiB | 8.1 MiB | 2.0 GiB | 10.9 MiB |
+| 256 | 592.0 KiB | 352.0 KiB | 2.3 MiB | 704.0 KiB |
+| 512 | 1.6 MiB | 736.0 KiB | 8.7 MiB | 1.3 MiB |
+| 1024 | 5.1 MiB | 1.1 MiB | 33.2 MiB | 3.5 MiB |
+| 2048 | 18.1 MiB | 2.0 MiB | 130.8 MiB | 4.5 MiB |
+| 4096 | 68.1 MiB | 4.1 MiB | 517.6 MiB | 6.5 MiB |
+| 8192 | 264.1 MiB | 8.1 MiB | 2.0 GiB | 10.7 MiB |
 
 #### 2b. NumPy implementations: tracemalloc peak during one call (1 head)
 
@@ -118,49 +120,49 @@ Includes the output O and logsumexp each function allocates (N·d + N floats).
 | 4096 | 193.0 MiB | 1.1 MiB | 173.4x |
 | 8192 | 770.1 MiB | 2.1 MiB | 361.8x |
 
-The analytic table (bytes each algorithm must allocate by definition) is in [`results/memory.md`](results/memory.md); the instrumented C workspace above matches it exactly. At N = 8192 the tiled C kernel's extra memory is **130 KiB against 256 MiB** for the naive C kernel (2016×), and PyTorch's naive path peaks **2.0 GiB higher** while SDPA (which tiles internally) stays near the size of its output.
+The analytic table (bytes each algorithm must allocate by definition) is in [`results/memory.md`](results/memory.md); the instrumented C workspace above matches it exactly. At N = 8192 the tiled C kernel's extra memory is **130 KiB against 256 MiB** for the naive C kernel (2016×), and PyTorch's naive path peaks **2.0 GiB higher** while SDPA (which tiles internally) stays near the size of its output (10.7 MiB, of which the output O is 8 MiB).
 
 ### Runtime: forward pass, batch 1, 4 heads, head_dim 64, 4 threads
 
-Best-of-k milliseconds. Low Power Mode ON (see above).
+Best-of-k milliseconds, repetitions interleaved across implementations.
 
 #### Forward runtime, non-causal
 
 | N | naive C (ms) | tiled C (ms) | PyTorch naive (ms) | PyTorch SDPA (ms) | naive C / tiled C |
 |---:|---:|---:|---:|---:|---:|
-| 256 | 2.00 | 1.08 | 0.57 | 0.38 | 1.85x |
-| 512 | 12.77 | 6.15 | 4.32 | 2.07 | 2.08x |
-| 1024 | 48.72 | 27.94 | 19.16 | 8.86 | 1.74x |
-| 2048 | 226.63 | 145.71 | 82.87 | 36.44 | 1.56x |
-| 4096 | 893.81 | 410.97 | 246.46 | 145.43 | 2.17x |
-| 8192 | 4180.45 | 2077.33 | 1159.42 | 563.16 | 2.01x |
+| 256 | 0.76 | 0.44 | 0.17 | 0.11 | 1.73x |
+| 512 | 2.38 | 1.58 | 0.58 | 0.33 | 1.51x |
+| 1024 | 11.51 | 6.21 | 2.93 | 1.23 | 1.86x |
+| 2048 | 45.01 | 29.66 | 11.64 | 4.44 | 1.52x |
+| 4096 | 159.84 | 107.58 | 48.17 | 17.07 | 1.49x |
+| 8192 | 642.51 | 413.01 | 180.38 | 69.70 | 1.56x |
 
 #### Forward runtime, causal
 
 | N | naive C (ms) | tiled C (ms) | PyTorch naive (ms) | PyTorch SDPA (ms) | naive C / tiled C |
 |---:|---:|---:|---:|---:|---:|
-| 256 | 2.07 | 1.02 | 1.69 | 0.64 | 2.02x |
-| 512 | 5.52 | 3.26 | 5.29 | 2.30 | 1.69x |
-| 1024 | 26.99 | 12.44 | 19.82 | 7.56 | 2.17x |
-| 2048 | 106.43 | 61.02 | 77.74 | 24.94 | 1.74x |
-| 4096 | 487.89 | 234.71 | 346.58 | 74.08 | 2.08x |
-| 8192 | 2028.21 | 1100.58 | 1459.71 | 310.44 | 1.84x |
+| 256 | 0.65 | 0.30 | 0.27 | 0.13 | 2.20x |
+| 512 | 1.64 | 0.95 | 0.82 | 0.44 | 1.73x |
+| 1024 | 6.30 | 3.38 | 3.86 | 1.09 | 1.86x |
+| 2048 | 25.59 | 15.48 | 15.06 | 3.16 | 1.65x |
+| 4096 | 100.66 | 53.90 | 58.03 | 10.64 | 1.87x |
+| 8192 | 392.05 | 228.59 | 232.91 | 41.67 | 1.72x |
 
 #### Tiled C thread scaling (N=4096, non-causal)
 
 | threads | time (ms) | speed-up vs 1 thread |
 |---:|---:|---:|
-| 1 | 1210.7 | 1.00x |
-| 2 | 705.1 | 1.72x |
-| 4 | 607.5 | 1.99x |
-| 10 | 490.4 | 2.47x |
+| 1 | 368.5 | 1.00x |
+| 2 | 185.5 | 1.99x |
+| 4 | 104.4 | 3.53x |
+| 10 | 60.6 | 6.08x |
 
 **Reading the runtime tables honestly**
 
-- **Tiled C is 1.6-2.2× faster than naive C** at every N, with identical NEON arithmetic. That gap is the effect of fusion and tiling alone: the score tile stays in L1 instead of an N×N matrix making three trips through DRAM.
-- **PyTorch SDPA is the fastest column throughout**, 2.4-4.0× faster than tiled C at N ≥ 2048. It uses the same tiled idea plus Apple Accelerate matrix kernels; this repository's kernel uses plain NEON dot products. Beating SDPA was not the goal.
-- **Causal masking with tile skipping roughly halves the tiled C time** at large N (2077 → 1101 ms at N = 8192).
-- **Thread scaling is sub-linear** (2.0× on 4 threads, 2.5× on 10). The M4 has 4 performance and 6 efficiency cores, Low Power Mode was on, and the machine had other load (1-minute load average between about 6 and 15 during the run, recorded in `results/runtime.md`), so this table is the least reliable one here.
+- **Tiled C is 1.5-2.2× faster than naive C** at every N (1.49-1.86× non-causal, 1.65-2.20× causal). Both use identical NEON arithmetic, so the gap is the effect of fusion and tiling alone: the score tile stays in L1 instead of an N×N matrix making three trips through DRAM.
+- **PyTorch SDPA is the fastest column throughout**, 4.9-6.7× faster than tiled C at N ≥ 2048. It uses the same tiled idea plus Apple Accelerate matrix kernels; this repository's kernel uses plain NEON dot products with no register blocking. Beating SDPA was not the goal.
+- **Causal masking with tile skipping cuts tiled C time by about 45%** at N = 8192 (413.01 → 228.59 ms, 1.81×).
+- **Thread scaling:** 3.53× on 4 threads and 6.08× on 10 threads at N = 4096. 10 threads includes the 6 slower efficiency cores, so it is not expected to reach 10×.
 
 ## Design decisions & trade-offs
 
@@ -203,8 +205,9 @@ Best-of-k milliseconds. Low Power Mode ON (see above).
 
 Hardware and software for the published tables: Apple M4 (arm64), 24 GB,
 macOS 26, Apple clang 21, Python 3.12 (uv-managed), PyTorch 2.15.0, NumPy
-2.5.5, all pinned in `uv.lock`. **Low Power Mode was ON.** Check yours with
-`pmset -g | grep lowpowermode`. Each run records it in the results files.
+2.5.5, all pinned in `uv.lock`. The run was on AC power with Low Power Mode
+**off**. Check yours with `pmset -g | grep lowpowermode`; each run records it,
+and the load average, in the results files.
 
 ```bash
 git clone https://github.com/Developer1010x/flash-attention-from-scratch
@@ -255,8 +258,10 @@ the reference). Run it locally with `make test`.
   comparison is tiled C against naive C, which share the same primitives.
 - **Forward only in C.** The backward pass is NumPy (correct, but slow).
 - **float32 only in C.** No fp16/bf16.
-- **Timing noise.** Low Power Mode was on and the machine was shared, so
-  treat ratios, not absolute milliseconds, as the result.
+- **Single benchmark run.** The tables come from one `make bench` run of
+  best-of-k timings on a desktop machine, not a dedicated benchmark host, so
+  absolute milliseconds will vary between runs. Treat the ratios as the
+  result.
 
 ## Licence
 

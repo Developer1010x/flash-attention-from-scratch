@@ -7,10 +7,9 @@
 - numpy: `2.5.5`
 - torch: `2.15.0`
 - torch_threads: `4`
-- low_power_mode: `on`
-- load_average_at_start: `9.67 14.04 9.54`
-- date: `2026-12-08 21:43`
-- **macOS Low Power Mode was ON during this run: absolute times are slower than the machine's normal performance; compare columns, not absolutes.**
+- low_power_mode: `off`
+- load_average_at_start: `3.25 3.21 4.74`
+- date: `2026-12-08 22:43`
 
 ### 1. Analytic extra memory (excluding Q, K, V, O)
 
@@ -55,9 +54,9 @@ heads=4, head_dim=64; includes the output O (H·N·d·4 bytes) where the call al
 
 | N | naive C | tiled C | PyTorch naive | PyTorch SDPA |
 |---:|---:|---:|---:|---:|
-| 256 | 96.0 KiB | 496.0 KiB | 2.0 MiB | 112.0 KiB |
-| 512 | 1.6 MiB | 752.0 KiB | 8.7 MiB | 1.3 MiB |
-| 1024 | 5.1 MiB | 1.2 MiB | 33.2 MiB | 3.5 MiB |
-| 2048 | 18.1 MiB | 2.1 MiB | 130.8 MiB | 5.1 MiB |
-| 4096 | 68.1 MiB | 4.1 MiB | 516.9 MiB | 6.9 MiB |
-| 8192 | 264.1 MiB | 8.1 MiB | 2.0 GiB | 10.9 MiB |
+| 256 | 592.0 KiB | 352.0 KiB | 2.3 MiB | 704.0 KiB |
+| 512 | 1.6 MiB | 736.0 KiB | 8.7 MiB | 1.3 MiB |
+| 1024 | 5.1 MiB | 1.1 MiB | 33.2 MiB | 3.5 MiB |
+| 2048 | 18.1 MiB | 2.0 MiB | 130.8 MiB | 4.5 MiB |
+| 4096 | 68.1 MiB | 4.1 MiB | 517.6 MiB | 6.5 MiB |
+| 8192 | 264.1 MiB | 8.1 MiB | 2.0 GiB | 10.7 MiB |
