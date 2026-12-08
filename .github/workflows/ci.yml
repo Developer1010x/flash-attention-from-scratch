@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # Pure-Python parts (reference, online softmax, NumPy FlashAttention forward
+  # and backward, autograd checks) on Linux x86_64 with CPU-only PyTorch.
+  python-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install dependencies (CPU-only torch via uv.lock)
+        run: uv sync --frozen
+      - name: Lint (Python)
+        run: |
+          uv run --frozen ruff check .
+          uv run --frozen ruff format --check .
+      - name: Tests (no native C kernel, no slow tests)
+        run: make test-py
+
+  # Everything, including the NEON C kernel, on Apple silicon (arm64).
+  native-macos:
+    runs-on: macos-14
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Lint (Python + C with -Werror)
+        run: make lint
+      - name: Build NEON kernel
+        run: make build
+      - name: Tests (excluding tests marked slow)
+        run: make test-fast

@@ -1,0 +1,46 @@
+[project]
+name = "flash-attention-from-scratch"
+version = "0.1.0"
+description = "FlashAttention (Dao et al., 2022) and FlashAttention-2 work partitioning, re-implemented from scratch: NumPy reference algorithms, a recomputation backward pass, and a multithreaded NEON C forward kernel for Apple silicon."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "developer1010x" }]
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=1.26",
+    "torch>=2.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.5",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+    "native: needs the compiled NEON C library (arm64 only; built by `make build`)",
+    "slow: long-sequence test with large (~1 GB) temporaries; excluded in CI",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "NPY"]
+
+# CPU-only PyTorch wheels on Linux (CI): avoids pulling multi-GB CUDA wheels.
+# macOS wheels from PyPI are already CPU/MPS-only.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
