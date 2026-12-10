@@ -57,6 +57,8 @@ make bench    # writes results/runtime.md and results/memory.md
 make lint     # ruff check, ruff format --check, C compile with -Werror
 ```
 
+Without Apple silicon, use `make test-py`, which runs the tests that do not need the C kernel.
+
 ```python
 import numpy as np
 from flash_attn import flash_attention_v2_forward
@@ -94,19 +96,6 @@ heads = 4, head_dim = 64, float32. In every view the naive implementations grow 
 | 4096 | 64.0 MiB | 130.0 KiB | 504x |
 | 8192 | 256.0 MiB | 130.0 KiB | 2016x |
 
-#### 3. Measured peak-RSS growth during one call (fresh process each)
-
-heads=4, head_dim=64; includes the output O (H·N·d·4 bytes) where the call allocates it. Values of a few MiB or less are at the measurement noise floor.
-
-| N | naive C | tiled C | PyTorch naive | PyTorch SDPA |
-|---:|---:|---:|---:|---:|
-| 256 | 592.0 KiB | 352.0 KiB | 2.3 MiB | 704.0 KiB |
-| 512 | 1.6 MiB | 736.0 KiB | 8.7 MiB | 1.3 MiB |
-| 1024 | 5.1 MiB | 1.1 MiB | 33.2 MiB | 3.5 MiB |
-| 2048 | 18.1 MiB | 2.0 MiB | 130.8 MiB | 4.5 MiB |
-| 4096 | 68.1 MiB | 4.1 MiB | 517.6 MiB | 6.5 MiB |
-| 8192 | 264.1 MiB | 8.1 MiB | 2.0 GiB | 10.7 MiB |
-
 #### 2b. NumPy implementations: tracemalloc peak during one call (1 head)
 
 Includes the output O and logsumexp each function allocates (N·d + N floats).
@@ -120,7 +109,20 @@ Includes the output O and logsumexp each function allocates (N·d + N floats).
 | 4096 | 193.0 MiB | 1.1 MiB | 173.4x |
 | 8192 | 770.1 MiB | 2.1 MiB | 361.8x |
 
-The analytic table (bytes each algorithm must allocate by definition) is in [`results/memory.md`](results/memory.md); the instrumented C workspace above matches it exactly. At N = 8192 the tiled C kernel's extra memory is **130 KiB against 256 MiB** for the naive C kernel (2016×), and PyTorch's naive path peaks **2.0 GiB higher** while SDPA (which tiles internally) stays near the size of its output (10.7 MiB, of which the output O is 8 MiB).
+#### 3. Measured peak-RSS growth during one call (fresh process each)
+
+heads=4, head_dim=64; includes the output O (H·N·d·4 bytes) where the call allocates it. Values of a few MiB or less are at the measurement noise floor.
+
+| N | naive C | tiled C | PyTorch naive | PyTorch SDPA |
+|---:|---:|---:|---:|---:|
+| 256 | 592.0 KiB | 352.0 KiB | 2.3 MiB | 704.0 KiB |
+| 512 | 1.6 MiB | 736.0 KiB | 8.7 MiB | 1.3 MiB |
+| 1024 | 5.1 MiB | 1.1 MiB | 33.2 MiB | 3.5 MiB |
+| 2048 | 18.1 MiB | 2.0 MiB | 130.8 MiB | 4.5 MiB |
+| 4096 | 68.1 MiB | 4.1 MiB | 517.6 MiB | 6.5 MiB |
+| 8192 | 264.1 MiB | 8.1 MiB | 2.0 GiB | 10.7 MiB |
+
+The analytic table (bytes each algorithm must allocate by definition) is in [`results/memory.md`](results/memory.md); the instrumented C workspace above matches it once the logsumexp array (H·N·4 bytes), which the analytic tiled column includes, is subtracted. At N = 8192 the tiled C kernel's extra memory is **130 KiB against 256 MiB** for the naive C kernel (2016×), and PyTorch's naive path peaks **2.0 GiB higher** while SDPA (which tiles internally) stays near the size of its output (10.7 MiB, of which the output O is 8 MiB).
 
 ### Runtime: forward pass, batch 1, 4 heads, head_dim 64, 4 threads
 
@@ -262,6 +264,12 @@ the reference). Run it locally with `make test`.
   best-of-k timings on a desktop machine, not a dedicated benchmark host, so
   absolute milliseconds will vary between runs. Treat the ratios as the
   result.
+
+## Documentation
+
+- [Requirements](docs/REQUIREMENTS.md)
+- [Design](docs/DESIGN.md)
+- [Explained](EXPLAINED.md)
 
 ## Licence
 
